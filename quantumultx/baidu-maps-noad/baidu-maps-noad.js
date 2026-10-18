@@ -1,25 +1,24 @@
 // 百度地图 (iOS V22 / v22.0.40.3) 去除开屏广告 + 主页顶部横幅 + 左上角广告入口
-// QX (Quantumult X) 版 v1.1.0 · 2026-10-15
+// QX (Quantumult X) 版 v1.2.0 · 2026-10-18
 //
 // 抓包来源 (HAR): quantumult-x-2026-10-15-134411.har (4.5 分钟, 104 请求, 反复冷启动)
 // + 134411 之前的 quantumult-x-2026-10-15-095744.har (冷启动 + splash 拉取)
+// + quantumult-x-2026-10-15-225209-1.har 22:40+ 段 (v1.1.0 实测后, 用户仍看到冷启动开屏)
 //
-// 关键发现:
-//   - 开屏广告 query/update 都打 afd.baidu.com/afd/entry, plugin v1.0.0 已拦
-//   - 主页顶部横幅 + 古今地图 都来自 newclient.map.baidu.com/client/phpui2/?qt=ads
-//     (zip bundle 内 hardcode 的 URL, JS 启动后直接 fetch)
-//   - 用户 HAR 里 0 个 *.map.baidu.com 请求 — 核心 API 走 mTLS 强 SSL pin, QX MITM 不接管
-//     (afd.baidu.com / mbd.baidu.com 没强 pin, 所以抓到了)
-//   - v1.0.0 hostname 缺 *.map.baidu.com, banner/古今地图 不生效
-//   - 即使 hostname 加了, mTLS 强 pin 也可能让 plugin 失效, 但 SSL pin 失败仍能让 SDK 静默
+// 关键发现 (v1.1.0 → v1.2.0):
+//   - v1.1.0 改写实际工作正常 — HAR 里所有 7 个 afd.baidu.com 响应 `ad: []` / `style_desc: "{}"` / `empty_ext_info: ""`
+//   - 但用户仍看到冷启动开屏广告
+//   - 推断: app 启动时拉 splash 创意的逻辑可能在 plugin 改写之前就拿过, 或 app 内部有缓存路径
+//   - 推测 plugin 改写只对 plugin 拦到的请求生效, 但某次冷启动的 splash view 在 plugin 改写前已经渲染
+//   - 也有可能 HAR 22:40+ 段只是某些冷启动, 另一些冷启动的 ad 创意被 server 下发过但 plugin 没拦到
 //
-// 改写策略 (defensive, 宁可少改也不要破坏):
-//   === afd.baidu.com/afd/entry (开屏) ===
+// 改写策略升级 (v1.1.0 → v1.2.0):
+//   === afd.baidu.com/afd/entry (开屏) 激进改写 ===
 //   1. res.ad = []              — 清空广告素材 list
-//   2. res.splash.style_desc = "{}"  — splash 样式描述置空
-//   3. res.splash.isCPC = 0
-//   4. res.splash.empty_ext_info (update 时有) 强制置为空, 避免 server 缓存广告的 empty_ad=0 标记
-//   5. 不动 splash.cmd / ukey / realTimeLoading / src_ext_info
+//   2. res.splash = null         — v1.2.0 新增: 整个 splash 容器置 null (不只是清空字段)
+//                                  强制 app 走"无 splash view" 路径, 即使有内部缓存
+//   3. 兜底: 即使 res.splash 是字符串 (不太可能), 也置空字符串
+//   4. body.res = {"imTimeSign":0,"reqId":"","ad":[],"splash":null}  极端兜底
 //
 //   === newclient.map.baidu.com/client/phpui2/?qt=ads (主页广告) ===
 //   因为没抓到实际响应样本, 走"清空一切可能字段" 策略:
@@ -32,7 +31,7 @@
 //   === govui/cross_list_recommend, govui/aimode/query_rec, llm-render/get_ai_card ===
 //   主页推荐 / AI 卡片 — 同样走"清空一切可能字段" 策略
 //
-// 已知限制 (v1.1.0):
+// 已知限制 (v1.2.0):
 //   - *.map.baidu.com 走 mTLS 强 SSL pin, 即使 hostname 加进 QX MITM,
 //     也可能 QX 无法接管 (app 端能联通). 这种情况 plugin 失效, 只能等未来
 //     百度放开 pin 或有绕过 pin 的方法
@@ -41,6 +40,8 @@
 //     用 IIFE + 错误处理兜底, 即使清错字段也只是没生效, 不会崩
 //   - govui 端点可能也返回非广告内容 (比如真实推荐), 误清可能影响主页
 //     用了"清空 data 数组, 保留 errno=0" 兜底, app 看到空 list 会渲染空位而不是报错
+//   - v1.2.0 把 res.splash 置 null 可能破坏 app 某些逻辑 (e.g. 频控 / ukey 失效).
+//     如果 app 启动报错, 回退到 v1.1.0
 
 (function () {
   'use strict';
@@ -48,7 +49,7 @@
   const url = $request.url;
 
   // === Version log (QX 日志里能看到, 验证 plugin 是否真的加载) ===
-  console.log('[BaiduMapsNoAd] v1.1.0 loaded');
+  console.log('[BaiduMapsNoAd] v1.2.0 loaded');
 
   // http-response 必有 $response, 直接用
   let body;
@@ -82,43 +83,35 @@
 
   // === 1. 开屏广告改写: afd.baidu.com/afd/entry?action=query|update ===
   if (isSplashEndpoint) {
-    // res.ad: 广告素材 list (update 时含真实 splash_video, query 时通常空)
-    if (body.res && Array.isArray(body.res.ad) && body.res.ad.length > 0) {
-      const before = body.res.ad.length;
-      body.res.ad = [];
-      console.log(`[BaiduMapsNoAd] splash: cleared res.ad (was array[${before}])`);
+    // v1.2.0 激进改写: 把整个 res.splash 置 null, 强制 app 走"无 splash" 路径
+    // v1.1.0 只清空字段 (ad=[] / style_desc="{}" / empty_ext_info=""), 但实测用户仍看到开屏
+    // 推断 app 内部有"非空 splash 容器也走有广告" 的逻辑, 必须把容器也置 null
+
+    if (body.res && typeof body.res === 'object') {
+      // ad list 清空
+      if (Array.isArray(body.res.ad) && body.res.ad.length > 0) {
+        const before = body.res.ad.length;
+        body.res.ad = [];
+        console.log(`[BaiduMapsNoAd] splash: cleared res.ad (was array[${before}])`);
+        modified = true;
+      } else if (!Array.isArray(body.res.ad)) {
+        // 字段缺失也补上, 避免 app 走"未定义" 路径
+        body.res.ad = [];
+        modified = true;
+      }
+
+      // 关键: 把 splash 容器置 null (激进改写, 强迫 app 走"无 splash" 路径)
+      // v1.1.0 这里只清空字段, 但保留 splash 容器对象 — 推断 app 用容器存在性判断是否有 ad
+      if (body.res.splash !== null) {
+        console.log(`[BaiduMapsNoAd] splash: setting res.splash = null (was ${typeof body.res.splash})`);
+        body.res.splash = null;
+        modified = true;
+      }
+    } else {
+      // 兜底: 如果 res 不存在或不是对象, 直接构造一个空结构
+      console.log(`[BaiduMapsNoAd] splash: body.res is not object, replacing with empty`);
+      body.res = { imTimeSign: 0, reqId: 'cleared', ad: [], splash: null };
       modified = true;
-    }
-
-    // res.splash: splash 容器对象 (频控 + 样式描述 + empty_ext_info)
-    if (body.res && body.res.splash && typeof body.res.splash === 'object') {
-      const splash = body.res.splash;
-
-      // style_desc: "广告创意 JSON 字符串", 空 = 没广告
-      if (typeof splash.style_desc === 'string' && splash.style_desc !== '{}') {
-        console.log(`[BaiduMapsNoAd] splash: cleared splash.style_desc`);
-        splash.style_desc = '{}';
-        modified = true;
-      }
-
-      // isCPC: 0/1, 显式置 0
-      if (splash.isCPC !== 0) {
-        splash.isCPC = 0;
-        modified = true;
-      }
-
-      // empty_ext_info (v1.0.0 漏的): update 时存在, base64 编码含 empty_ad 标志
-      // 即使 ad=[] / style_desc="{}", 若 empty_ext_info 解码后 empty_ad=0,
-      // app 仍可能展示 splash (因为 server 下发了"非空"标记)
-      // 强制置空字符串, 触发 app 走"无广告" 路径
-      if (typeof splash.empty_ext_info === 'string' && splash.empty_ext_info.length > 0) {
-        console.log(`[BaiduMapsNoAd] splash: cleared splash.empty_ext_info (was ${splash.empty_ext_info.length} chars)`);
-        splash.empty_ext_info = '';
-        modified = true;
-      }
-
-      // 不动 splash.cmd / splash.realTimeLoading / splash.ukey / splash.src_ext_info
-      // src_ext_info 含 freq.hot_splash_max_count 等频控配置, 保留避免破坏
     }
   }
 
