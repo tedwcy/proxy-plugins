@@ -61,7 +61,24 @@ QX 需开启 MITM (设置 → HTTPS 解密 → 启用)。
 2. **杀掉百度地图 app** (上滑退出)
 3. 重新打开百度地图 (冷启动, 否则 splash 可能命中 app 本地缓存)
 
-如果开屏仍顽固显示: iOS 设置 → 通用 → iPhone 存储空间 → 百度地图 → 卸载重装 (彻底清沙盒)。
+如果开屏仍顽固显示: iOS 设置 → 通用 → iPhone 存储空间 → 百度地图 → **卸载重装** (彻底清沙盒)。
+
+## 怎么判断"是 plugin 没生效"还是"app 本地缓存"?
+
+如果你看到开屏广告, 第一时间不是怀疑 plugin 失效, 而是:
+
+**plugin 没生效的信号** (需要修 plugin):
+- QX 日志**没有** `[BaiduMapsNoAd] v3.0.0 loaded (splash only)` 这一行
+- QX 日志**没有** `[BaiduMapsNoAd] splash: setting res.splash = null` (说明响应没被改写到)
+- HAR 里 `afd.baidu.com/afd/entry` 响应有完整的 ad 创意内容 (mp4 / jump_url / splash_video 等)
+
+**app 本地缓存的信号** (plugin 已生效, 需要清 app 沙盒):
+- QX 日志**有** `[BaiduMapsNoAd] v3.0.0 loaded (splash only)` + `[BaiduMapsNoAd] splash: setting res.splash = null`
+- HAR 里 `afd.baidu.com/afd/entry` 响应**全部** `ad: []` + `splash: null` (干净, 无 ad 创意)
+- HAR 里 0 个 mp4/jpg/png 等 ad 创意资源加载
+- 但你**仍然看到同一个广告** —— 这 100% 是 app 本地 cache, plugin 物理上改不到
+
+app 本地 cache 只能**卸载重装** 清空, plugin 无能为力。
 
 ## 版本历史
 
