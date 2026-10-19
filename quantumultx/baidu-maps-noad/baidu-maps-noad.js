@@ -1,8 +1,19 @@
 // 百度地图 (iOS V22 / v22.0.40.3) 开屏广告专项去广告
-// QX (Quantumult X) 版 v3.0.0 · 2026-10-19
+// QX (Quantumult X) 版 v3.1.0 · 2026-10-19
 //
 // 定位: 只去百度地图冷启动时的开屏广告 (splash).
 // 主页顶部横幅、左上角广告入口、首页卡片推荐等不在范围内 (百度地图 V22 走 mTLS 强 SSL pin, QX 物理上无法拦截).
+//
+// 关键发现 (v3.1.0): 用户实测 v3.0.0 + 卸载重装, 仍看到同一个广告.
+//   根因: 百度地图 V22 bundle (index.ios.bundle) 内 hardcode 一个 splash 视频 URL
+//   `https://map-mobile-lbsapp.cdn.bcebos.com/splash.mp4`
+//   这个视频由 RN 组件 `mapvideo` 在启动时自动加载 (initData().src), 跟 afd.baidu.com 完全无关.
+//   plugin v3.0.0 hostname 没包含 `*.cdn.bcebos.com`, 这个 fetch 走默认网络, 正常播放, 展示广告.
+//
+// 改写策略 (v3.1.0):
+//   1. hostname 加 `map-mobile-lbsapp.cdn.bcebos.com`, 让 QX MITM 接管这个域名
+//   2. conf 加一条 pattern 拦 `splash.mp4` 请求
+//   3. JS 看到这个 URL, 返回 404 + Not Found, 触发 RN video 组件 on-error, splash 立即结束 (走 finish 路径)
 //
 // 抓包来源 (HAR): quantumult-x-2026-10-15-134411.har + 225209-1.har
 //
@@ -32,7 +43,7 @@
   const url = $request.url;
 
   // === Version log (QX 日志里能看到, 验证 plugin 是否真的加载) ===
-  console.log('[BaiduMapsNoAd] v3.0.0 loaded (splash only)');
+  console.log('[BaiduMapsNoAd] v3.1.0 loaded (splash only)');
 
   // http-response 必有 $response, 直接用
   let body;
@@ -58,8 +69,24 @@
 
   let modified = false;
 
-  // === 开屏广告改写: afd.baidu.com/afd/entry?action=query|update ===
+  // === 端点路由 ===
+  // 开屏 1: afd.baidu.com/afd/entry 响应 (改写 res.ad=[] + res.splash=null)
   const isSplashEndpoint = /^https?:\/\/afd\.baidu\.com\/afd\/entry\?action=(query|update)/.test(url);
+  // 开屏 2: map-mobile-lbsapp.cdn.bcebos.com/splash.mp4 (百度地图 V22 bundle 内 hardcode 的内置 splash 视频)
+  const isBuiltinSplashMp4 = /^https?:\/\/map-mobile-lbsapp\.cdn\.bcebos\.com\/splash\.mp4(\?|$)/.test(url);
+
+  // === 开屏 2 优先处理: 返回 404 让 video on-error 触发 ===
+  // 视频拿不到有效内容, app 触发 on-error, splash 立即结束 (走 finish 路径)
+  if (isBuiltinSplashMp4) {
+    console.log(`[BaiduMapsNoAd] builtin splash.mp4: returning 404 to trigger on-error`);
+    $done({
+      status: 404,
+      headers: { 'Content-Type': 'text/plain' },
+      body: 'Not Found'
+    });
+    return;
+  }
+
 
   if (isSplashEndpoint) {
     if (body.res && typeof body.res === 'object') {

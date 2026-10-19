@@ -18,18 +18,23 @@
 
 | 广告 | 状态 | 端点 / 改写 |
 |---|---|---|
-| 冷启动开屏广告 (splash) | ✓ 唯一目标 | `afd.baidu.com/afd/entry?action=query\|update` — `res.ad=[]` + `res.splash=null` |
+| 冷启动开屏广告 - afd 配置 | ✓ v3.0.0+ | `afd.baidu.com/afd/entry?action=query\|update` — `res.ad=[]` + `res.splash=null` |
+| 冷启动开屏广告 - bundle 内置 | ✓ v3.1.0+ | `map-mobile-lbsapp.cdn.bcebos.com/splash.mp4` — 返回 404, 触发 RN video on-error |
 | 主页顶部横幅 / 左上角"古今地图" | ✗ 不在范围 | mTLS 强 SSL pin, QX 拦不下 |
 | 主页卡片推荐 / 广告弹窗 | ✗ 不在范围 | 同上 |
 
 ## 改写机制
 
-**`afd.baidu.com/afd/entry` 改写**:
+**1. `afd.baidu.com/afd/entry` 改写** (v3.0.0+):
 - `res.ad = []` — 清空广告素材 list
 - `res.splash = null` — 整个 splash 容器置 null, 强制 app 走"无 splash view" 路径
 - 兜底: res 不存在时替换为最小化空结构
 
-`hostname` 只加 `afd.baidu.com` 一个域 — 最小化 MITM 范围, 减少对其他 app 的副作用。
+**2. `map-mobile-lbsapp.cdn.bcebos.com/splash.mp4` 改写** (v3.1.0+):
+- 百度地图 V22 bundle (index.ios.bundle) 内 hardcode 这个 URL 作为内置 splash 视频
+- 返回 404 + Not Found, 触发 RN video 组件 on-error, app 自动 finish splash
+
+`hostname` 加 `afd.baidu.com` + `map-mobile-lbsapp.cdn.bcebos.com` — 只精确包含 ad 源, 最小化 MITM 范围, 不影响主资源 CDN (map-mobile-resource.cdn.bcebos.com 等)。
 
 ## 抓包来源
 
@@ -84,6 +89,7 @@ app 本地 cache 只能**卸载重装** 清空, plugin 无能为力。
 
 | 版本 | 日期 | 备注 |
 |---|---|---|
+| **v3.1.0** | 2026-10-19 | 重大发现: 用户实测 v3.0.0 + 卸载重装, 仍看到同一个广告. 根因: 百度地图 V22 bundle 内 hardcode `map-mobile-lbsapp.cdn.bcebos.com/splash.mp4` 作为内置 splash 视频, plugin 之前没拦这个域名. v3.1.0 修复: 加 hostname + pattern + JS 返回 404 触发 video on-error |
 | **v3.0.0** | 2026-10-19 | **重大收缩**: 删除所有主页广告相关代码 (phpui2 / govui / llm-render), 只保开屏. 删掉 *.map.baidu.com hostname (mTLS 强 SSL pin 物理上拦不下, 不浪费资源). plugin 重新定位为"开屏专项" |
 | v1.2.0 | 2026-10-18 | 激进改写: `res.splash = null` 强制 app 走"无 splash" 路径 |
 | v1.1.1 | 2026-10-15 | docs: 用户实测 4.5 分钟反复冷启动, 主页 banner + 古今地图 仍出现. 标"已知不可行" + 替代方案 |
