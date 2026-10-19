@@ -1,19 +1,20 @@
 // 百度地图 (iOS V22 / v22.0.40.3) 开屏广告专项去广告
-// QX (Quantumult X) 版 v3.1.0 · 2026-10-19
+// QX (Quantumult X) 版 v3.2.0 · 2026-10-19
 //
 // 定位: 只去百度地图冷启动时的开屏广告 (splash).
 // 主页顶部横幅、左上角广告入口、首页卡片推荐等不在范围内 (百度地图 V22 走 mTLS 强 SSL pin, QX 物理上无法拦截).
 //
-// 关键发现 (v3.1.0): 用户实测 v3.0.0 + 卸载重装, 仍看到同一个广告.
-//   根因: 百度地图 V22 bundle (index.ios.bundle) 内 hardcode 一个 splash 视频 URL
-//   `https://map-mobile-lbsapp.cdn.bcebos.com/splash.mp4`
-//   这个视频由 RN 组件 `mapvideo` 在启动时自动加载 (initData().src), 跟 afd.baidu.com 完全无关.
-//   plugin v3.0.0 hostname 没包含 `*.cdn.bcebos.com`, 这个 fetch 走默认网络, 正常播放, 展示广告.
+// 关键发现 (v3.1.0 → v3.2.0):
+//   v3.1.0 修了 splash.mp4 (老 splash 视频) 的问题, 但用户实测: 前 3-4 次冷启动没广告 (走老 mp4 路径), 之后又有.
+//   根因: 百度地图开发人员 2026-09-09 bundle 注释明确写 "从 BMVideo(mp4) 换回 img, 素材走图片通道".
+//   实际新 splash 资源是 zhishouye.gif (直首页) / zhizhuomian.gif (直桌面), 走 RN Image 组件, 走 gifState 渲染.
+//   v3.1.0 漏了这两个 gif URL.
 //
-// 改写策略 (v3.1.0):
-//   1. hostname 加 `map-mobile-lbsapp.cdn.bcebos.com`, 让 QX MITM 接管这个域名
-//   2. conf 加一条 pattern 拦 `splash.mp4` 请求
-//   3. JS 看到这个 URL, 返回 404 + Not Found, 触发 RN video 组件 on-error, splash 立即结束 (走 finish 路径)
+// 改写策略 (v3.2.0):
+//   1. afd.baidu.com/afd/entry: res.ad=[] + res.splash=null
+//   2. map-mobile-lbsapp.cdn.bcebos.com/splash.mp4: 返回 404, 触发 video on-error
+//   3. map-mobile-lbsapp.cdn.bcebos.com/zhishouye.gif: 返回 404, 触发 image on-error
+//   4. map-mobile-lbsapp.cdn.bcebos.com/zhizhuomian.gif: 返回 404, 触发 image on-error
 //
 // 抓包来源 (HAR): quantumult-x-2026-10-15-134411.har + 225209-1.har
 //
@@ -43,7 +44,7 @@
   const url = $request.url;
 
   // === Version log (QX 日志里能看到, 验证 plugin 是否真的加载) ===
-  console.log('[BaiduMapsNoAd] v3.1.0 loaded (splash only)');
+  console.log('[BaiduMapsNoAd] v3.2.0 loaded (splash only)');
 
   // http-response 必有 $response, 直接用
   let body;
@@ -72,13 +73,14 @@
   // === 端点路由 ===
   // 开屏 1: afd.baidu.com/afd/entry 响应 (改写 res.ad=[] + res.splash=null)
   const isSplashEndpoint = /^https?:\/\/afd\.baidu\.com\/afd\/entry\?action=(query|update)/.test(url);
-  // 开屏 2: map-mobile-lbsapp.cdn.bcebos.com/splash.mp4 (百度地图 V22 bundle 内 hardcode 的内置 splash 视频)
-  const isBuiltinSplashMp4 = /^https?:\/\/map-mobile-lbsapp\.cdn\.bcebos\.com\/splash\.mp4(\?|$)/.test(url);
+  // 开屏 2: map-mobile-lbsapp.cdn.bcebos.com/splash.mp4 (v3.1.0 老 splash 视频 hardcode)
+  // 开屏 3: map-mobile-lbsapp.cdn.bcebos.com/zhishouye.gif / zhizhuomian.gif (v3.2.0 新 splash 图片 hardcode, 2026-09-09 百度从 mp4 换回 gif)
+  const isBuiltinSplashAsset = /^https?:\/\/map-mobile-lbsapp\.cdn\.bcebos\.com\/(splash\.mp4|zhishouye\.gif|zhizhuomian\.gif)(\?|$)/.test(url);
 
-  // === 开屏 2 优先处理: 返回 404 让 video on-error 触发 ===
-  // 视频拿不到有效内容, app 触发 on-error, splash 立即结束 (走 finish 路径)
-  if (isBuiltinSplashMp4) {
-    console.log(`[BaiduMapsNoAd] builtin splash.mp4: returning 404 to trigger on-error`);
+  // === 开屏 2/3 优先处理: 返回 404 让 video/image on-error 触发 ===
+  // 拿不到有效内容, app 触发 on-error, splash 立即结束 (走 finish 路径)
+  if (isBuiltinSplashAsset) {
+    console.log(`[BaiduMapsNoAd] builtin splash asset: returning 404 to trigger on-error (${url})`);
     $done({
       status: 404,
       headers: { 'Content-Type': 'text/plain' },

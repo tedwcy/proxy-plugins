@@ -19,7 +19,8 @@
 | 广告 | 状态 | 端点 / 改写 |
 |---|---|---|
 | 冷启动开屏广告 - afd 配置 | ✓ v3.0.0+ | `afd.baidu.com/afd/entry?action=query\|update` — `res.ad=[]` + `res.splash=null` |
-| 冷启动开屏广告 - bundle 内置 | ✓ v3.1.0+ | `map-mobile-lbsapp.cdn.bcebos.com/splash.mp4` — 返回 404, 触发 RN video on-error |
+| 冷启动开屏广告 - bundle 内置 mp4 | ✓ v3.1.0+ | `map-mobile-lbsapp.cdn.bcebos.com/splash.mp4` — 返回 404, 触发 RN video on-error |
+| 冷启动开屏广告 - bundle 内置 gif | ✓ v3.2.0+ | `map-mobile-lbsapp.cdn.bcebos.com/zhishouye.gif` + `zhizhuomian.gif` — 返回 404, 触发 RN image on-error |
 | 主页顶部横幅 / 左上角"古今地图" | ✗ 不在范围 | mTLS 强 SSL pin, QX 拦不下 |
 | 主页卡片推荐 / 广告弹窗 | ✗ 不在范围 | 同上 |
 
@@ -31,8 +32,13 @@
 - 兜底: res 不存在时替换为最小化空结构
 
 **2. `map-mobile-lbsapp.cdn.bcebos.com/splash.mp4` 改写** (v3.1.0+):
-- 百度地图 V22 bundle (index.ios.bundle) 内 hardcode 这个 URL 作为内置 splash 视频
+- 百度地图 V22 bundle (index.ios.bundle) 内 hardcode 这个 URL 作为内置 splash 视频 (老路径, 2026-09-09 后被 gif 替代)
 - 返回 404 + Not Found, 触发 RN video 组件 on-error, app 自动 finish splash
+
+**3. `map-mobile-lbsapp.cdn.bcebos.com/zhishouye.gif` + `zhizhuomian.gif` 改写** (v3.2.0+):
+- 2026-09-09 百度开发人员注释: "从 BMVideo(mp4) 换回 img, 素材走图片通道"
+- 实际当前 splash 资源是这两个 gif, 走 RN Image 组件
+- 返回 404 + Not Found, 触发 RN image 组件 on-error, app 自动 finish splash
 
 `hostname` 加 `afd.baidu.com` + `map-mobile-lbsapp.cdn.bcebos.com` — 只精确包含 ad 源, 最小化 MITM 范围, 不影响主资源 CDN (map-mobile-resource.cdn.bcebos.com 等)。
 
@@ -89,6 +95,7 @@ app 本地 cache 只能**卸载重装** 清空, plugin 无能为力。
 
 | 版本 | 日期 | 备注 |
 |---|---|---|
+| **v3.2.0** | 2026-10-19 | 重大发现: v3.1.0 修 splash.mp4 后, 用户实测"前 3-4 次冷启动没广告, 第 4 次开始又有". 根因: 2026-09-09 百度地图开发人员 bundle 注释明确 "从 BMVideo(mp4) 换回 img". 实际新 splash 是 zhishouye.gif + zhizhuomian.gif 两个 gif (走 RN Image 组件), 不是 mp4. v3.2.0 修复: 加 2 条 gif pattern, JS 返回 404 触发 image on-error |
 | **v3.1.0** | 2026-10-19 | 重大发现: 用户实测 v3.0.0 + 卸载重装, 仍看到同一个广告. 根因: 百度地图 V22 bundle 内 hardcode `map-mobile-lbsapp.cdn.bcebos.com/splash.mp4` 作为内置 splash 视频, plugin 之前没拦这个域名. v3.1.0 修复: 加 hostname + pattern + JS 返回 404 触发 video on-error |
 | **v3.0.0** | 2026-10-19 | **重大收缩**: 删除所有主页广告相关代码 (phpui2 / govui / llm-render), 只保开屏. 删掉 *.map.baidu.com hostname (mTLS 强 SSL pin 物理上拦不下, 不浪费资源). plugin 重新定位为"开屏专项" |
 | v1.2.0 | 2026-10-18 | 激进改写: `res.splash = null` 强制 app 走"无 splash" 路径 |
