@@ -264,7 +264,7 @@ git push origin main
 
 ```bash
 # 工作目录
-cd /home/ted/DS918_TMP/opencode/proxy-plugins
+cd /mnt/nas/Programs/opencode/proxy-plugins
 
 # 找 plugin
 ls loon/ quantumultx/ loon-vista/

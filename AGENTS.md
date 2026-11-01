@@ -23,7 +23,7 @@ README 还提到未来扩展到 `surge/`、`shadowrocket/`、`stash/` —— **�
 
 ## 1. 当前工作环境
 
-- **工作目录**: `/home/ted/DS918_TMP/opencode/proxy-plugins/`
+- **工作目录**: `/mnt/nas/Programs/opencode/proxy-plugins/`
 - **Git remote**: `https://github.com/tedwcy/proxy-plugins.git` (已配 origin)
 - **commit author**: `tedwcy` (具体邮箱由用户后续指明)
 - **HAR 文件**: 放项目内 `har/` 子目录 (有 `.gitignore`, 永远不入版本库)
@@ -34,7 +34,7 @@ README 还提到未来扩展到 `surge/`、`shadowrocket/`、`stash/` —— **�
 clone 完成后首次 `git status` 会报 `dubious ownership`。**先跑**:
 
 ```bash
-git config --global --add safe.directory /home/ted/DS918_TMP/opencode/proxy-plugins
+git config --global --add safe.directory /mnt/nas/Programs/opencode/proxy-plugins
 ```
 
 否则所有 git 命令都失败。
@@ -53,8 +53,8 @@ git config --global --add safe.directory /home/ted/DS918_TMP/opencode/proxy-plug
 #### 标准流程 (新接手照搬)
 
 ```bash
-cd /home/ted/DS918_TMP/opencode/proxy-plugins
-git config --global --add safe.directory /home/ted/DS918_TMP/opencode/proxy-plugins   # 首次必跑, 后续 idempotent
+cd /mnt/nas/Programs/opencode/proxy-plugins
+git config --global --add safe.directory /mnt/nas/Programs/opencode/proxy-plugins   # 首次必跑, 后续 idempotent
 git status                                                                              # 看脏状态
 /root/.local/bin/proxy-plugins-push "<conventional 风格 commit msg>"                   # 主入口
 git log --oneline -n 3                                                                 # 验证 push 成功
@@ -130,7 +130,7 @@ Host github.com
   IdentityFile ~/.ssh/github_ed25519
   User git
 EOF
-cd /home/ted/DS918_TMP/opencode/proxy-plugins
+cd /mnt/nas/Programs/opencode/proxy-plugins
 git remote set-url origin git@github.com:tedwcy/proxy-plugins.git
 ```
 
@@ -185,7 +185,7 @@ git remote set-url origin git@github.com:tedwcy/proxy-plugins.git
 ### Git 命令 (标准用法, 不再走任何 helper)
 
 ```bash
-cd /home/ted/DS918_TMP/opencode/proxy-plugins
+cd /mnt/nas/Programs/opencode/proxy-plugins
 git status
 git add <files>
 git commit -m "<conventional 风格>"
