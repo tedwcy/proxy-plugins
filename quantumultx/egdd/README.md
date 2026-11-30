@@ -8,15 +8,15 @@
 
 ## 安装
 
-把 `egdd.conf` 的两段内容复制到你的 QX 配置里：
+把 `egdd.conf` 的内容复制到你的 QX 配置里。QX (Quantumult X) 1.8.0+ 远程 conf 是 **bare rules** 格式 (**没有** `[filter_local]` / `[http_response]` 这类 section header), 格式错了会整份报 `Invalid Line`:
 
 ```ini
-[filter_local]
 hostname = gateway.ergediandian.com
 
-[http_response]
-^https?:\/\/gateway\.ergediandian\.com\/dduser\/user\/center\/set script-path=https://raw.githubusercontent.com/tedwcy/proxy-plugins/main/quantumultx/egdd/egdd.js, requires-body=true, tag=egdd, timeout=10
+^https?:\/\/gateway\.ergediandian\.com\/dduser\/user\/center\/set url script-response-body https://raw.githubusercontent.com/tedwcy/proxy-plugins/main/quantumultx/egdd/egdd.js
 ```
+
+或者直接在 QX 设置 → 资源 → 插入资源, 加载 `egdd.conf` 的 URL。
 
 QX 需要开启 MITM。
 

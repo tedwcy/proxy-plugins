@@ -13,19 +13,17 @@ Google 搜索去区域跳转提示。
 
 ## 安装
 
-把 `google-rewrite.conf` 的两段内容复制到你的 QX 配置里：
+把 `google-rewrite.conf` 的内容复制到你的 QX 配置里。QX (Quantumult X) 1.8.0+ 远程 conf 是 **bare rules** 格式 (**没有** `[filter_local]` / `[rewrite]` 这类 section header), 格式错了会整份报 `Invalid Line`:
 
 ```ini
-[filter_local]
-hostname = *.google.com.hk, *.google.co.jp, *.google.cn, *.g.cn
-
-[rewrite]
-^https?:\/\/(www\.)?(g|google)\.cn https://www.google.com 302
-^https?:\/\/www\.google\.co\.jp https://www.google.com 302
-^https?:\/\/www\.google\.com\.hk\/ https://www.google.com/ncr 302
+^https?:\/\/(www\.)?(g|google)\.cn url 302 https://www.google.com
+^https?:\/\/www\.google\.co\.jp url 302 https://www.google.com
+^https?:\/\/www\.google\.com\.hk\/ url 302 https://www.google.com/ncr
 ```
 
-QX 需要开启 MITM 才能让 `[rewrite]` 在 HTTPS 上生效。
+或者直接在 QX 设置 → 资源 → 插入资源, 加载 `google-rewrite.conf` 的 URL。
+
+QX 需要开启 MITM 才能让重定向在 HTTPS 上生效。
 
 ## 与 Loon 版关系
 

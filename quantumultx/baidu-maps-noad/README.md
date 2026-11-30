@@ -62,7 +62,7 @@ https://raw.githubusercontent.com/tedwcy/proxy-plugins/main/quantumultx/baidu-ma
 
 QX → 设置 → 配置 → 编辑 → 顶部 + → 资源 → 粘贴 URL。
 
-或者把 .conf 内容贴到本地配置的 `[filter_local]` 段。
+或者把 .conf 内容贴到本地配置 (QX 1.8.0+ 远程 conf 是 bare rules 格式, 没有 section header)。
 
 QX 需开启 MITM (设置 → HTTPS 解密 → 启用)。
 

@@ -206,17 +206,20 @@ with open('xxx.har') as f:
 
 | Plugin | Loon | QX | 机制 | 备注 |
 |---|---|---|---|---|
-| **baidu-maps-noad** | ✓ | ✓ (未生效) | Loon: 纯 MITM / QX: 同上 | QX 版未解决（splash 仍出现） |
-| **bilibili-noad** | ✓ | ✓ | MITM + script-response-body 清 splash | |
+| **baidu-maps-noad** | — | ✓ (未生效) | 纯 MITM | **仅 QX**；QX 版未解决（splash 仍出现） |
+| **bilibili-noad** | — | ✓ | MITM + script-response-body 清 splash | **仅 QX** |
 | **egdd** | ✓ | ✓ | MITM + script 改 VIP flag | |
-| **flightradar24** | ✓ | ✓ | MITM + script 解锁 Gold 订阅 | Ted 验证可用 |
+| **flightradar24** | ✓ | ✓ | MITM + script 解锁 Gold 订阅 | Ted 验证可用；v1.0.1 收紧了 pattern |
 | **google-rewrite** | ✓ | ✓ | URL Rewrite 302 跳转 | 无 script |
 | **kantianxia-noad** | ✓ | ✓ | MITM + script 清 splash + popup | Ted 验证 QX 版可用 |
 | **spotify-t2s** | ✓ | ✓ | MITM + OpenCC tw2s JS 改繁简 | 引用 Loon JS（同一份 2MB OpenCC 词典） |
 | **spotify-unlock** | ✓ | ✓ | MITM + JSON + Protobuf 两个 script | 韩国 IP 仍 4 秒停 (地区校验) |
 | **tideline** | ✓ | ✓ | MITM + HTML/JS 清理 + 黑名单域返空 | 91porn |
 | **umetrip-noad** | ✓ | ✓ | MITM + protobuf 等长度字符串替换 | |
-| **vista (VIP 解锁)** | `loon-vista/` | `quantumultx/vista/` | MITM + script 改 VIP flag | 跟 kantianxia-noad 叠加用 |
+| **vista (VIP 解锁)** | `loon-vista/` | `quantumultx/vista/` | MITM + script 改 VIP flag | 跟 kantianxia-noad 叠加用；Loon 版在历史目录 `loon-vista/` |
+
+> **目录实测**（2026-11-30）：`loon/` 下 8 个目录（无 baidu-maps-noad / bilibili-noad），
+> `quantumultx/` 下 10 个 + `quantumultx/vista/`。
 
 ---
 
@@ -258,13 +261,17 @@ git commit -m "<msg>"
 git push origin main
 ```
 
-**⚠️ 凭据**: 本环境不预置 GitHub 凭据。首次 push 必须问用户要 PAT / SSH key (详见 `AGENTS.md` §1 "Git push 凭据")。
+**⚠️ 凭据**：本仓库**不预置任何凭据文件**（本文件已推到 GitHub 公开，不含隐私信息）——
+克隆到新环境后首次 push 需自行配置 PAT 或 SSH key。
+
+> 📌 **维护者本机（PVE-105）例外**：该机已配好 PAT（`/root/.config/proxy-plugins/credentials.json`），
+> **不要向用户索取**。本机流程见 `AGENTS.md` §1「Git push 凭据」。
 
 ### 8.2 找代码 / 文件
 
 ```bash
 # 工作目录
-cd /mnt/nas/Programs/opencode/proxy-plugins
+cd /mnt/nas/Programs/AI-Projects/proxy-plugins
 
 # 找 plugin
 ls loon/ quantumultx/ loon-vista/
@@ -340,7 +347,7 @@ print(f'脚本被 fetch 次数: {len(js_requests)}')
 - **不要用 `(\?|$)` 结尾 + 嵌套 alternation**——拆成多条简单 pattern
 - **不要在 JS 顶层 (IIFE 外) 用 `return`**——抛 Illegal return statement
 - **不要依赖自动更新**——修 bug 后必须删旧资源 + 重启 + 重加
-- **不要假设 `~/.openclaw/` / `github_helper.sh` 存在**——OpenClaw 已卸载, 凭据必须临时索取
+- **不要假设 `~/.openclaw/` / `github_helper.sh` 存在**——OpenClaw 已卸载；本机凭据已预置（见 §8.1 注），其他环境需自行配置
 - **不要把 PAT 长期留在 `.git/config`**——push 完立即清掉 remote URL
 
 ---

@@ -27,6 +27,10 @@ loon/             ← Loon 插件
     <script>.js       ← 主脚本 (Loon script-path 用)
     <script>.plugin   ← Loon 配置文件 (从 URL 安装用)
 loon-vista/       ← 历史偏差: vista 插件放在这(不服从 loon/<script>/ 约定)
+quantumultx/      ← Quantumult X 插件
+  <script>/       ← 每个脚本一个子目录
+    <script>.js       ← 主脚本 (与 Loon 共用同一份)
+    <script>.conf     ← QX 配置文件 (bare rules 格式, 无 section header)
 ```
 
 未来扩展: `surge/`, `shadowrocket/`, `stash/` 等子目录,每个脚本独立子目录。
@@ -77,12 +81,25 @@ https://raw.githubusercontent.com/tedwcy/proxy-plugins/main/icons/<name>.png
 
 ## 当前脚本
 
-| Plugin | URL | 基于 |
-|---|---|---|
-| `loon/flightradar24/` | Flightradar24 移动端 VIP 解锁 | ddgksf2013 QX (Quantumult X) 脚本 |
-| `loon/egdd/` | 儿歌点点 VIP 解锁 | 89996462 QX (Quantumult X) 脚本 |
-| `loon-vista/` | Vista 看天下 VIP 解锁 | 自研(基于真实抓包) |
-| `loon/kantianxia-noad/` | 看天下 去开屏广告 | 自研(基于真实抓包) |
+共 **11 个** plugin（Loon 8 个 + QX 11 个，其中 2 个仅 QX、1 个在 `loon-vista/`）。
+
+| Plugin | Loon | QX | 基于 / 机制 |
+|---|---|---|---|
+| `baidu-maps-noad` | — | ✅ | 百度地图去开屏（纯 MITM + pattern 拦截） |
+| `bilibili-noad` | — | ✅ | B 站去开屏（MITM + script-response-body 清 splash） |
+| `egdd` | ✅ | ✅ | 儿歌点点 VIP 解锁（MITM + script 改 VIP flag） |
+| `flightradar24` | ✅ | ✅ | FR24 VIP 解锁（MITM + script 解锁 Gold 订阅） |
+| `google-rewrite` | ✅ | ✅ | URL Rewrite 302 跳转（无 script） |
+| `kantianxia-noad` | ✅ | ✅ | 看天下去开屏（MITM + script 清 splash + popup） |
+| `spotify-t2s` | ✅ | ✅ | Spotify 繁简转换（MITM + OpenCC tw2s，二进制 protobuf） |
+| `spotify-unlock` | ✅ | ✅ | Spotify 解锁（MITM + JSON + Protobuf 两个 script） |
+| `tideline` | ✅ | ✅ | 页面精简（MITM + HTML/JS 清理 + 黑名单域返空） |
+| `umetrip-noad` | ✅ | ✅ | 航旅纵横去广告（MITM + protobuf 等长度字符串替换） |
+| `vista` | ✅ `loon-vista/` | ✅ `quantumultx/vista/` | 看天下 VIP 解锁（历史原因不放在 `loon/<name>/` 下） |
+
+> **目录约定例外**：`loon-vista/` 不服从 `loon/<script>/` 约定，是历史偏差，**别动这个目录**。
+>
+> 完整状态表（含各 plugin 当前已知问题）见 `AGENTS.md` §7 与 `HANDOFF.md` §6。
 
 ## 工作流
 
@@ -117,6 +134,33 @@ https://raw.githubusercontent.com/tedwcy/proxy-plugins/main/icons/<name>.png
 ```
 
 Ted 会在 24 小时内核实并删除 / 修改。
+
+---
+
+## Flightradar24 (FR24) — Cloudflare IP 封禁说明
+
+**症状**: FR24 app 里大量页面加载不出来 (机场详情、机场历史、书签、筛选器、航班中断等)。
+
+**根因**: 不是插件的问题。`mobile.flightradar24.com` 走 Cloudflare, 对**代理出口 IP** 做风控:
+
+| Cloudflare 响应 | 含义 | 表现 |
+|---|---|---|
+| HTTP 403 + `Error 1006` | IP 被直接封禁 | 页面空白 / 转圈加载不出 |
+| HTTP 403 + `Just a moment...` | 托管 JS 质询 | 页面卡住 |
+
+原生 iOS app **不执行 JS**, 所以托管质询在 FR24 app 里**必然过不去** — 无论插件开不开。
+
+**怎么区分是不是 IP 问题**:
+- 插件的作用范围**只有** `GET /mobile/user-session` 一个 endpoint (v1.0.1 起 pattern 已收紧)
+- 如果**关掉插件**后 FR24 仍然大面积加载失败 → 100% 是 IP 被封, 跟插件无关
+- 换一个新的代理节点(出口 IP 变了)后恢复正常 → 同样确认是 IP 问题
+
+**插件本身的日志/抓包验证**:
+- QX 日志出现 `[flightradar24] v1.0.1 loaded` → 说明脚本已被拉取并加载
+- 抓包里 `GET /mobile/user-session` 返回 200 + `{"status":"success",...,"accountType":"subscriber"...}` → 说明改写成功
+- 其他 endpoint 出现 403 + Cloudflare HTML → 代理出口 IP 被封, 换节点
+
+> 插件只能改 `user-session` 一个接口, **无法绕过 Cloudflare 的 IP 风控**。要解决加载问题, 只能换出口 IP。
 
 ---
 

@@ -23,7 +23,7 @@ README 还提到未来扩展到 `surge/`、`shadowrocket/`、`stash/` —— **�
 
 ## 1. 当前工作环境
 
-- **工作目录**: `/mnt/nas/Programs/opencode/proxy-plugins/`
+- **工作目录**: `/mnt/nas/Programs/AI-Projects/proxy-plugins/`
 - **Git remote**: `https://github.com/tedwcy/proxy-plugins.git` (已配 origin)
 - **commit author**: `tedwcy` (具体邮箱由用户后续指明)
 - **HAR 文件**: 放项目内 `har/` 子目录 (有 `.gitignore`, 永远不入版本库)
@@ -34,107 +34,107 @@ README 还提到未来扩展到 `surge/`、`shadowrocket/`、`stash/` —— **�
 clone 完成后首次 `git status` 会报 `dubious ownership`。**先跑**:
 
 ```bash
-git config --global --add safe.directory /mnt/nas/Programs/opencode/proxy-plugins
+git config --global --add safe.directory /mnt/nas/Programs/AI-Projects/proxy-plugins
 ```
 
 否则所有 git 命令都失败。
 
-### Git push 凭据 / helper
+### Git push 凭据（PAT 直推，不用 helper）
 
-本环境配的是 **GitHub PAT 本地保存 + push helper** (用户决定, 2026-10-08 立的方案, 跟之前 OpenClaw `~/.openclaw/secrets/github.json` 同样模式)。**新接手 agent 不要问用户要 PAT** —— 凭据和 helper 都已部署好, 自助跑就行。
+本环境配的是 **GitHub PAT 本地保存**（用户决定，2026-10-08 立的方案，跟之前 OpenClaw `~/.openclaw/secrets/github.json` 同样模式）。**新接手 agent 不要问用户要 PAT** —— 凭据已部署好，自助跑就行。
 
 #### 文件清单
 
 | 文件 | 权限 | 用途 |
 |---|---|---|
-| `/root/.config/proxy-plugins/credentials.json` | 600 root | 存 GitHub PAT, JSON 格式 `{"token": "ghp_..."}` (key 名是 `token`, **不是** `github_token`) |
-| `/root/.local/bin/proxy-plugins-push` | 700 root | bash 脚本, 自动 add+commit+push, push 完显式调 cleanup_token 把 remote URL 里的 token 改回干净的 `https://github.com/tedwcy/proxy-plugins.git` |
+| `/root/.config/proxy-plugins/credentials.json` | 600 root | 存 GitHub PAT，JSON 格式（key 名是 `token`，**不是** `github_token`） |
 
-#### 标准流程 (新接手照搬)
+#### ⛔ 不要用 `/root/.local/bin/proxy-plugins-push`（已废弃）
+
+该 helper 脚本里 `WORKSPACE` 写的是**已失效的旧路径**（`/home/ted/DS918_TMP/opencode/proxy-plugins`），
+运行会直接报 `cd: No such file or directory`。
+**统一走下面的 HTTPS + PAT 直推流程**，不要试图修它。
+
+#### 标准流程（照搬）
 
 ```bash
-cd /mnt/nas/Programs/opencode/proxy-plugins
-git config --global --add safe.directory /mnt/nas/Programs/opencode/proxy-plugins   # 首次必跑, 后续 idempotent
-git status                                                                              # 看脏状态
-/root/.local/bin/proxy-plugins-push "<conventional 风格 commit msg>"                   # 主入口
-git log --oneline -n 3                                                                 # 验证 push 成功
-git remote -v                                                                          # 验证 origin URL 是干净的 (无 ghp_...)
+cd /mnt/nas/Programs/AI-Projects/proxy-plugins
+git config --global --add safe.directory /mnt/nas/Programs/AI-Projects/proxy-plugins   # 首次必跑，之后 idempotent
+git status                                                                             # 看脏状态
+
+# 取 token → 临时写进 remote URL → push → 立刻清掉
+TOKEN=$(python3 -c "import json;print(json.load(open('/root/.config/proxy-plugins/credentials.json'))['token'])")
+git remote set-url origin "https://x-access-token:${TOKEN}@github.com/tedwcy/proxy-plugins.git"
+git add -A && git commit -m "<conventional 风格 commit msg>"
+git push origin main
+
+# ⛔ 必须清 token（否则 token 长期留在 .git/config）
+git remote set-url origin "https://github.com/tedwcy/proxy-plugins.git"
+git config --get remote.origin.url    # 验证：应为干净的 https URL
 ```
 
-#### helper 命令速查
+#### ⚠️ `git remote -v` 会骗人（必读）
 
-| 命令 | 行为 |
-|---|---|
-| `proxy-plugins-push "msg"` | add -A + commit <msg> + push + 清 token |
-| `proxy-plugins-push` (无参) | add -A + commit "wip" + push + 清 token |
-| `--no-commit` | 只 push 当前 branch (跳过 add / commit) |
-| `status` | `git status -s` |
-| `log` | `git log --oneline -10` |
-| `reset` | 防御性清 token (git remote URL 改回干净) |
+```
+$ git remote -v
+origin  git@github.com:tedwcy/proxy-plugins.git   # ← 假象！
+$ git config --get remote.origin.url
+https://github.com/tedwcy/proxy-plugins.git        # ← 实际是这个
+```
 
-#### ⚠️ 安全约束 (接手 agent 必读)
+root 的 `.gitconfig` 有一条重写规则：
+```
+url.git@github.com:.insteadof https://github.com/
+```
+**所有 HTTPS remote 在 `git remote -v` 里都显示成 SSH 形态**，但底层走的是 HTTPS + PAT。
+
+**判断依据一律用 `git config --get remote.origin.url`，不要看 `git remote -v`。**
+
+**SSH 方案本机不可用**：没有 `~/.ssh/github_ed25519`，实测 `ssh -T git@github.com` → `Permission denied (publickey)`。
+不要主动迁移到 SSH（除非用户明确要求）。
+
+#### ⚠️ 安全约束（接手 agent 必读）
 
 - **不要**把 token 内容回显到对话 / 文档 / commit message / log
-- **不要**用 `cat credentials.json` / `python3 -c "import json; ..."` (回显 token), 改用 `cat credentials.json | head -c 30` 或 `ls -la` 验证存在
-- **不要**让 token 长期留在 `git remote -v` —— push 完跑 `git remote -v` 验证 URL 干净
-- **不要**假设 token 永远有效 —— GitHub PAT 可能 30/60/90 天过期 (但用户已知风险, 见下)
-- 改 token 时直接覆盖 credentials.json, **不要**贴到任何明文对话/文件/日志
+- **不要**用 `cat credentials.json` / `python3 -c "import json; ..."`（会回显 token），改用 `ls -la` 或 `head -c 30` 验证存在
+- **不要**让 token 长期留在 `git remote -v` / `.git/config` —— push 完立刻执行上面的 `git remote set-url` 清掉
+- **不要**假设 token 永远有效 —— GitHub PAT 可能 30/60/90 天过期
+- 改 token 时直接覆盖 credentials.json，**不要**贴到任何明文对话/文件/日志
 
-**已知风险**: 这个 token **曾出现在对话历史里** (用户决定不 revoke, 仅观察账户活动)。如果 GitHub 告警 → 走"修法 B"。
+**已知风险**：这个 token **曾出现在对话历史里**（用户决定不 revoke，仅观察账户活动）。如果 GitHub 告警 → 走"修法 B"。
 
-#### 出错排查表 (新接手必看)
+#### 出错排查表（接手必看）
 
 | 现象 | 排查 | 修法 |
 |---|---|---|
-| `proxy-plugins-push` 报 `ERROR: 凭据文件不存在` | `ls -la /root/.config/proxy-plugins/credentials.json` | 文件丢失 → **修法 A** (见下) |
-| `Permission denied` | `ls -la credentials.json` | 权限被改 → `chmod 600 /root/.config/proxy-plugins/credentials.json` |
-| helper 报 `python3` 找不到或 JSON parse 失败 | `cat credentials.json` (内容应该 `{"token":"ghp_...`, 不带 BOM) | 文件被改坏 → **修法 A** 重建 |
-| helper 报 `command not found` | `ls -la /root/.local/bin/proxy-plugins-push` | helper 丢失 → 从 HANDOFF §1 描述重建 (bash, 见"修法 D") |
-| `git push` 报 `403` / `Bad credentials` / `Token expired` | token 过期或被 revoke | **修法 B** (见下) |
-| push 成功但 `git remote -v` 还带 `x-access-token:ghp_...` | helper 的 cleanup_token 没跑成功 (脚本 set -e 中途异常) | 手动 `proxy-plugins-push reset` 清理 |
-| 用户改用 SSH 方案 | `~/.ssh/github_ed25519` + `~/.ssh/config` 已配, git remote 已改 ssh | 长期更优方案, 已生效 (见 §"SSH 方案") |
+| `Permission denied (publickey)` | 你在用 SSH | **不是 SSH 环境** —— 见上面「`git remote -v` 会骗人」，实际 URL 是 HTTPS |
+| push 报 `403` / `Bad credentials` / `Token expired` | token 过期或被 revoke | **修法 B**（见下） |
+| push 后 `.git/config` 里还带 token | 忘了执行清理那步 | `git remote set-url origin "https://github.com/tedwcy/proxy-plugins.git"` |
+| `git status` 报 `dubious ownership` | safe.directory 没配 | 跑上面标准流程里的 `git config --global --add safe.directory ...` |
+| `git push --dry-run` 成功但真 push 失败 | dry-run **不做认证**，只协商 ref | 别被 dry-run 骗了，真 push 才验证认证 |
 
 #### 修法速查
 
-**修法 A — credentials.json 丢失 /权限错**:
+**修法 A — credentials.json 丢失 / 权限错**：
 
 ⚠️ **这一项是允许向用户索取 PAT 的唯一场景**。其他情况下不要问。
 
 ```bash
-# 1. 让用户临时提供新 PAT (用户在对话里贴)
-# 2. agent 自己写文件, 不回显内容
+# 1. 让用户临时提供新 PAT（用户在对话里贴）
+# 2. agent 自己写文件，不回显内容
 install -m 600 /dev/null /root/.config/proxy-plugins/credentials.json
-# 用 heredoc 或 sed 把 token 写进去, 操作过程不打印到对话
-# 3. 验证存在性 (不回显内容)
+# 用 heredoc 或 sed 把 token 写进去，操作过程不打印到对话
+# 3. 验证存在性（不回显内容）
 ls -la /root/.config/proxy-plugins/credentials.json
-cat credentials.json | head -c 30   # 应该看到 {"token":"ghp_
+head -c 30 /root/.config/proxy-plugins/credentials.json   # 应该看到 {"token":"...
 ```
 
-**修法 B — token 过期 / 被 revoke**:
+**修法 B — token 过期 / 被 revoke**：
 
-1. 让用户去 https://github.com/settings/tokens 生成新 PAT (勾选 `repo` scope)
+1. 让用户去 https://github.com/settings/tokens 生成新 PAT（勾选 `repo` scope）
 2. 走 **修法 A** 流程覆盖 credentials.json
 3. 验证一次 push 成功
 
-**修法 D — helper 脚本丢失**:
-
-bash 脚本, 用 `install -m 700` 写到 `/root/.local/bin/proxy-plugins-push`。代码不在 AGENTS.md 里(避免冗余) —— 如果老环境(2 个月前的会话)里有 copy, 就地 cp 过来;否则从 HANDOFF.md §1 找原始记录。
-
-#### SSH 方案 (长期更优, 未启用)
-
-```bash
-ssh-keygen -t ed25519 -C "tedwcy@users.noreply.github.com"
-# ~/.ssh/github_ed25519.pub → GitHub Settings → SSH keys
-cat > ~/.ssh/config <<'EOF'
-Host github.com
-  IdentityFile ~/.ssh/github_ed25519
-  User git
-EOF
-cd /mnt/nas/Programs/opencode/proxy-plugins
-git remote set-url origin git@github.com:tedwcy/proxy-plugins.git
-```
-
-用户 2026-10-08 选择不启用(沿用 PAT 方案), 接手 agent **不要主动迁移**, 除非用户明确要求。
 
 ### HAR 文件边界
 
@@ -166,7 +166,7 @@ git remote set-url origin git@github.com:tedwcy/proxy-plugins.git
 **(2026-10-15 用户明确要求)** 用户在对话中明确说"这种操作以后直接自动执行"后, agent **永久**切换为"小操作免复述直接跑"模式, 直到用户改主意。具体边界:
 
 - ✅ **免复述直接跑** (agent 跑完简短汇报做了什么, 不等绿灯):
-  - git add / commit / push (走 `/root/.local/bin/proxy-plugins-push`)
+  - git add / commit / push (走 §1 的 PAT 流程, push 完清 token)
   - 改 plugin `.conf` / `.js` / `.plugin` 内容
   - 改 AGENTS.md / README.md (非破坏性编辑)
   - 改 `.gitignore`
@@ -182,15 +182,21 @@ git remote set-url origin git@github.com:tedwcy/proxy-plugins.git
 
 **已知上下文**: 本仓库的所有 plugin 改动都是用户长期决定要做的事, agent 不做版权/TOS 评估, 直接按用户指令落地。
 
-### Git 命令 (标准用法, 不再走任何 helper)
+### Git 命令 (标准用法)
+
+凭据注入与清理见 **§1「Git push 凭据」**，那里是唯一权威的 push 流程。
+这里只列不带凭据的普通 git 操作：
 
 ```bash
-cd /mnt/nas/Programs/opencode/proxy-plugins
+cd /mnt/nas/Programs/AI-Projects/proxy-plugins
 git status
 git add <files>
 git commit -m "<conventional 风格>"
-git push
+git log --oneline -n 10
 ```
+
+> ⚠️ **`git push` 需要 §1 的 PAT 流程** —— 直接 `git push` 会因为
+> remote 是 HTTPS 而缺凭据失败。**不要**直接跑裸 `git push`。
 
 ### 改 plugin 流程
 
@@ -340,13 +346,18 @@ print(f"脚本被 fetch 次数: {len(js_fetched)}")
 ### 目录结构例外
 
 - `loon-vista/` 不服从 `loon/<script>/` 约定, 历史偏差 — **别动这目录**。
-- 10 个 `loon/<name>/` 和 10 个 `quantumultx/<name>/` 一一对应 (加上 `quantumultx/vista/` ↔ `loon-vista/`, 共 11 对)。
+- **实测目录（2026-11-30）**：`loon/` 下 **8** 个（egdd / flightradar24 / google-rewrite /
+  kantianxia-noad / spotify-t2s / spotify-unlock / tideline / umetrip-noad），
+  `quantumultx/` 下 **10** 个 + `quantumultx/vista/`。
+- **`baidu-maps-noad` 和 `bilibili-noad` 只有 QX 版**，没有 Loon 版 —— 涉及这两个 plugin
+  时不要去找 `loon/<name>/`（不存在）。
 
 ---
 
 ## 8. 不要做的事 (汇总)
 
-- ❌ 假设有 `~/.openclaw/` 或 `github_helper.sh` —— OpenClaw 已卸载, 但 **`/root/.config/proxy-plugins/credentials.json` + `/root/.local/bin/proxy-plugins-push` 已部署好**, 自助跑 (§1)
+- ❌ 假设有 `~/.openclaw/` 或 `github_helper.sh` —— OpenClaw 已卸载。**凭据文件 `/root/.config/proxy-plugins/credentials.json` 已部署好**，自助跑 (§1)
+- ❌ 用 `/root/.local/bin/proxy-plugins-push` —— 该 helper 路径已失效，统一走 §1 的 PAT 直推流程
 - ❌ **不问就向用户索取 PAT** —— 凭据文件 99% 都在。先 `ls -la` + `cat credentials.json | head -c 30` 确认, 缺失才是唯一索取场景 (修法 A)
 - ❌ 把 GitHub PAT 长期留在 `git remote -v` 或 `.git/config` 里 —— 推完立即清掉 (push 后 `git remote -v` 验证)
 - ❌ 在 QX 远程 conf 里写 `[section]` header
