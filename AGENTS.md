@@ -49,11 +49,12 @@ git config --global --add safe.directory /mnt/nas/Programs/AI-Projects/proxy-plu
 |---|---|---|
 | `/root/.config/proxy-plugins/credentials.json` | 600 root | 存 GitHub PAT，JSON 格式（key 名是 `token`，**不是** `github_token`） |
 
-#### ⛔ 不要用 `/root/.local/bin/proxy-plugins-push`（已废弃）
+#### ⛔ 不要用 `/root/.local/bin/proxy-plugins-push`（**已删除**）
 
-该 helper 脚本里 `WORKSPACE` 写的是**已失效的旧路径**（`/home/ted/DS918_TMP/opencode/proxy-plugins`），
-运行会直接报 `cd: No such file or directory`。
-**统一走下面的 HTTPS + PAT 直推流程**，不要试图修它。
+该 helper 脚本原本的 `WORKSPACE` 指向已失效的旧路径（`/home/ted/DS918_TMP/opencode/proxy-plugins`），
+运行即报 `cd: No such file or directory`；且它与 §2 的「直推」流程互相矛盾。
+**已于 2026-11-30 删除**（备份在 `~/.dsh/retired/proxy-plugins-push.bak.20261130-202100-deprecated`）。
+**统一走下面的 HTTPS + PAT 直推流程**，不要试图复活它。
 
 #### 标准流程（照搬）
 
@@ -357,7 +358,7 @@ print(f"脚本被 fetch 次数: {len(js_fetched)}")
 ## 8. 不要做的事 (汇总)
 
 - ❌ 假设有 `~/.openclaw/` 或 `github_helper.sh` —— OpenClaw 已卸载。**凭据文件 `/root/.config/proxy-plugins/credentials.json` 已部署好**，自助跑 (§1)
-- ❌ 用 `/root/.local/bin/proxy-plugins-push` —— 该 helper 路径已失效，统一走 §1 的 PAT 直推流程
+- ❌ 用 `/root/.local/bin/proxy-plugins-push` —— **已删除**（2026-11-30），统一走 §1 的 PAT 直推流程
 - ❌ **不问就向用户索取 PAT** —— 凭据文件 99% 都在。先 `ls -la` + `cat credentials.json | head -c 30` 确认, 缺失才是唯一索取场景 (修法 A)
 - ❌ 把 GitHub PAT 长期留在 `git remote -v` 或 `.git/config` 里 —— 推完立即清掉 (push 后 `git remote -v` 验证)
 - ❌ 在 QX 远程 conf 里写 `[section]` header
