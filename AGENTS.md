@@ -23,7 +23,7 @@ README 还提到未来扩展到 `surge/`、`shadowrocket/`、`stash/` —— **�
 
 ## 1. 当前工作环境
 
-- **工作目录**: `/mnt/nas/Programs/AI-Projects/proxy-plugins/`
+- **工作目录**: `/home/dsh/AI-Projects/proxy-plugins/`
 - **Git remote**: `https://github.com/tedwcy/proxy-plugins.git` (已配 origin)
 - **commit author**: `tedwcy` (具体邮箱由用户后续指明)
 - **HAR 文件**: 放项目内 `har/` 子目录 (有 `.gitignore`, 永远不入版本库)
@@ -34,7 +34,7 @@ README 还提到未来扩展到 `surge/`、`shadowrocket/`、`stash/` —— **�
 clone 完成后首次 `git status` 会报 `dubious ownership`。**先跑**:
 
 ```bash
-git config --global --add safe.directory /mnt/nas/Programs/AI-Projects/proxy-plugins
+git config --global --add safe.directory /home/dsh/AI-Projects/proxy-plugins
 ```
 
 否则所有 git 命令都失败。
@@ -59,8 +59,8 @@ git config --global --add safe.directory /mnt/nas/Programs/AI-Projects/proxy-plu
 #### 标准流程（照搬）
 
 ```bash
-cd /mnt/nas/Programs/AI-Projects/proxy-plugins
-git config --global --add safe.directory /mnt/nas/Programs/AI-Projects/proxy-plugins   # 首次必跑，之后 idempotent
+cd /home/dsh/AI-Projects/proxy-plugins
+git config --global --add safe.directory /home/dsh/AI-Projects/proxy-plugins   # 首次必跑，之后 idempotent
 git status                                                                             # 看脏状态
 
 # 取 token → 临时写进 remote URL → push → 立刻清掉
@@ -189,7 +189,7 @@ head -c 30 /root/.config/proxy-plugins/credentials.json   # 应该看到 {"token
 这里只列不带凭据的普通 git 操作：
 
 ```bash
-cd /mnt/nas/Programs/AI-Projects/proxy-plugins
+cd /home/dsh/AI-Projects/proxy-plugins
 git status
 git add <files>
 git commit -m "<conventional 风格>"
@@ -347,9 +347,9 @@ print(f"脚本被 fetch 次数: {len(js_fetched)}")
 ### 目录结构例外
 
 - `loon-vista/` 不服从 `loon/<script>/` 约定, 历史偏差 — **别动这目录**。
-- **实测目录（2026-11-30）**：`loon/` 下 **8** 个（egdd / flightradar24 / google-rewrite /
-  kantianxia-noad / spotify-t2s / spotify-unlock / tideline / umetrip-noad），
-  `quantumultx/` 下 **10** 个 + `quantumultx/vista/`。
+- **实测目录（2026-12-13）**：`loon/` 下 **9** 个（egdd / flightradar24 / google-rewrite /
+  kantianxia-noad / mixlink-noad / spotify-t2s / spotify-unlock / tideline / umetrip-noad），
+  `quantumultx/` 下 **11** 个 + `quantumultx/vista/`。
 - **`baidu-maps-noad` 和 `bilibili-noad` 只有 QX 版**，没有 Loon 版 —— 涉及这两个 plugin
   时不要去找 `loon/<name>/`（不存在）。
 
