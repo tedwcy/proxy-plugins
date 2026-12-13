@@ -81,7 +81,7 @@ https://raw.githubusercontent.com/tedwcy/proxy-plugins/main/icons/<name>.png
 
 ## 当前脚本
 
-共 **12 个** plugin（Loon 9 个 + QX 12 个，其中 2 个仅 QX、1 个在 `loon-vista/`）。
+共 **11 个** plugin（Loon 8 个 + QX 11 个，其中 2 个仅 QX、1 个在 `loon-vista/`）。
 
 | Plugin | Loon | QX | 基于 / 机制 |
 |---|---|---|---|
@@ -91,7 +91,6 @@ https://raw.githubusercontent.com/tedwcy/proxy-plugins/main/icons/<name>.png
 | `flightradar24` | ✅ | ✅ | FR24 VIP 解锁（MITM + script 解锁 Gold 订阅） |
 | `google-rewrite` | ✅ | ✅ | URL Rewrite 302 跳转（无 script） |
 | `kantianxia-noad` | ✅ | ✅ | 看天下去开屏（MITM + script 清 splash + popup） |
-| `mixlink-noad` | ✅ | ✅ | 觅讯去开屏（MITM + 清空快手/穿山甲/百度广告 SDK 配置） |
 | `spotify-t2s` | ✅ | ✅ | Spotify 繁简转换（MITM + OpenCC tw2s，二进制 protobuf） |
 | `spotify-unlock` | ✅ | ✅ | Spotify 解锁（MITM + JSON + Protobuf 两个 script） |
 | `tideline` | ✅ | ✅ | 页面精简（MITM + HTML/JS 清理 + 黑名单域返空） |

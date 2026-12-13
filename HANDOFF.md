@@ -212,15 +212,14 @@ with open('xxx.har') as f:
 | **flightradar24** | ✓ | ✓ | MITM + script 解锁 Gold 订阅 | Ted 验证可用；v1.0.1 收紧了 pattern |
 | **google-rewrite** | ✓ | ✓ | URL Rewrite 302 跳转 | 无 script |
 | **kantianxia-noad** | ✓ | ✓ | MITM + script 清 splash + popup | Ted 验证 QX 版可用 |
-| **mixlink-noad** | ✓ | ✓ | MITM + 清空快手/穿山甲/百度 GDT 广告 SDK 配置响应 | 觅讯会议 (com.ezviz.ezvizeasyrtc) 去开屏；v1.0.0 首版待实测 |
 | **spotify-t2s** | ✓ | ✓ | MITM + OpenCC tw2s JS 改繁简 | 引用 Loon JS（同一份 2MB OpenCC 词典） |
 | **spotify-unlock** | ✓ | ✓ | MITM + JSON + Protobuf 两个 script | 韩国 IP 仍 4 秒停 (地区校验) |
 | **tideline** | ✓ | ✓ | MITM + HTML/JS 清理 + 黑名单域返空 | 91porn |
 | **umetrip-noad** | ✓ | ✓ | MITM + protobuf 等长度字符串替换 | |
 | **vista (VIP 解锁)** | `loon-vista/` | `quantumultx/vista/` | MITM + script 改 VIP flag | 跟 kantianxia-noad 叠加用；Loon 版在历史目录 `loon-vista/` |
 
-> **目录实测**（2026-12-13）：`loon/` 下 9 个目录（无 baidu-maps-noad / bilibili-noad），
-> `quantumultx/` 下 11 个 + `quantumultx/vista/`。
+> **目录实测**（2026-11-30）：`loon/` 下 8 个目录（无 baidu-maps-noad / bilibili-noad），
+> `quantumultx/` 下 10 个 + `quantumultx/vista/`。
 
 ---
 
@@ -272,7 +271,7 @@ git push origin main
 
 ```bash
 # 工作目录
-cd /home/dsh/AI-Projects/proxy-plugins
+cd /mnt/nas/Programs/AI-Projects/proxy-plugins
 
 # 找 plugin
 ls loon/ quantumultx/ loon-vista/
